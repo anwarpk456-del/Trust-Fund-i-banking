@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@keyframes bank-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.bank-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: bank-marquee-scroll 28s linear infinite;
+  will-change: transform;
+}
+
+.bank-marquee-wrapper:hover .bank-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bank-marquee-track {
+    animation-duration: 60s;
+  }
+}
+

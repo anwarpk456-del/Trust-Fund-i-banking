@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "users": {
+      "title": "User Account",
+      "description": "User login identity and core credentials",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["CUSTOMER", "ADMIN"] },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "phone", "role"]
+    },
+    "customerProfiles": {
+      "title": "Customer Profile",
+      "description": "Borrower personal profile and nominee details",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "nidNumber": { "type": "string" },
+        "dateOfBirth": { "type": "string" },
+        "address": { "type": "string" },
+        "district": { "type": "string" },
+        "upazila": { "type": "string" },
+        "occupation": { "type": "string" },
+        "monthlyIncome": { "type": "number" },
+        "nomineeName": { "type": "string" },
+        "nomineeRelationship": { "type": "string" },
+        "nomineePhone": { "type": "string" },
+        "nomineeNid": { "type": "string" },
+        "accountNumber": { "type": "string" },
+        "availableBalance": { "type": "number" },
+        "lockedSavingsBalance": { "type": "number" }
+      },
+      "required": ["userId", "fullName", "nidNumber"]
+    },
+    "loanApplications": {
+      "title": "Loan Application",
+      "description": "Loan requests with asked balance and nominee info",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "applicationNumber": { "type": "string" },
+        "requestedAmount": { "type": "number" },
+        "approvedAmount": { "type": "number" },
+        "tenureMonths": { "type": "number" },
+        "purpose": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "UNDER_VERIFICATION", "APPROVED", "REJECTED", "DISBURSED"] },
+        "nomineeName": { "type": "string" },
+        "nomineeRelationship": { "type": "string" },
+        "nomineePhone": { "type": "string" },
+        "nomineeNid": { "type": "string" },
+        "submittedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "requestedAmount", "status"]
+    },
+    "disbursementRequests": {
+      "title": "Disbursement Request",
+      "description": "Bank account and digital cheque release requests",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "bankName": { "type": "string" },
+        "branchName": { "type": "string" },
+        "bankAccountNumber": { "type": "string" },
+        "chequeNumber": { "type": "string" },
+        "amount": { "type": "number" },
+        "requiredSavings": { "type": "number" },
+        "savingsDeposited": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING_SAVINGS", "READY_FOR_DISBURSEMENT", "DISBURSED", "CANCELLED"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "bankName", "bankAccountNumber", "amount", "status"]
+    },
+    "admins": {
+      "title": "Admin",
+      "description": "Super admin users who can manage loans and disbursements",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/users" },
+      "description": "User profiles"
+    },
+    "/customerProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/customerProfiles" },
+      "description": "Borrower detailed records"
+    },
+    "/loanApplications/{appId}": {
+      "schema": { "$ref": "#/entities/loanApplications" },
+      "description": "Submitted loan applications"
+    },
+    "/disbursementRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/disbursementRequests" },
+      "description": "Bank cheque disbursement records"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/admins" },
+      "description": "Administrator authorizations"
+    }
+  }
+}

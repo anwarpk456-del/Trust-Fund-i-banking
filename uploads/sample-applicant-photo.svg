@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="400" height="480">
+  <defs>
+    <linearGradient id="photoBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="400" height="480" rx="16" fill="url(#photoBg)"/>
+
+  <!-- Head & Hair -->
+  <ellipse cx="200" cy="180" rx="70" ry="90" fill="#fbcfe8"/>
+  <path d="M 125 150 Q 200 80 275 150 Q 280 110 200 95 Q 120 110 125 150 Z" fill="#1e293b"/>
+
+  <!-- Eyes & Eyebrows -->
+  <ellipse cx="170" cy="170" rx="8" ry="5" fill="#0f172a"/>
+  <ellipse cx="230" cy="170" rx="8" ry="5" fill="#0f172a"/>
+  <path d="M 158 158 Q 170 152 182 158" stroke="#1e293b" stroke-width="3" fill="none"/>
+  <path d="M 218 158 Q 230 152 242 158" stroke="#1e293b" stroke-width="3" fill="none"/>
+
+  <!-- Nose & Smile -->
+  <path d="M 200 175 L 196 195 L 204 195" stroke="#f472b6" stroke-width="2.5" fill="none"/>
+  <path d="M 185 215 Q 200 228 215 215" stroke="#be185d" stroke-width="3" fill="none"/>
+
+  <!-- Ears -->
+  <ellipse cx="128" cy="185" rx="10" ry="18" fill="#fbcfe8"/>
+  <ellipse cx="272" cy="185" rx="10" ry="18" fill="#fbcfe8"/>
+
+  <!-- Neck & Shirt -->
+  <rect x="175" y="260" width="50" height="50" fill="#fbcfe8"/>
+  <path d="M 80 480 L 120 300 L 280 300 L 320 480 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <!-- Collar -->
+  <polygon points="120,300 200,360 170,300" fill="#f1f5f9"/>
+  <polygon points="280,300 200,360 230,300" fill="#f1f5f9"/>
+  <polygon points="190,360 210,360 205,480 195,480" fill="#0284c7"/>
+
+  <!-- Stamp Border -->
+  <rect x="10" y="10" width="380" height="460" rx="12" fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="12 6" opacity="0.6"/>
+  <rect x="20" y="420" width="360" height="40" rx="8" fill="#0f172a" opacity="0.85"/>
+  <text x="200" y="446" font-family="'SolaimanLipi', Arial, sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">আবেদনকারীর ছবি (PP Size)</text>
+</svg>

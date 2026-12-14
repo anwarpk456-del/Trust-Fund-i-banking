@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </linearGradient>
+    <linearGradient id="accent-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg-grad)"/>
+  
+  <!-- Outer subtle ring -->
+  <circle cx="256" cy="256" r="190" stroke="rgba(255,255,255,0.08)" stroke-width="4" fill="none"/>
+  
+  <!-- Shield Badge -->
+  <path d="M256 96 L376 148 V264 C376 342 256 416 256 416 C256 416 136 342 136 264 V148 Z" fill="url(#accent-grad)" opacity="0.15"/>
+  <path d="M256 112 L360 158 V256 C360 322 256 388 256 388 C256 388 152 322 152 256 V158 Z" stroke="url(#accent-grad)" stroke-width="8" stroke-linejoin="round" fill="none"/>
+
+  <!-- Bank Pillars / Trust Fund Monogram -->
+  <!-- Pediment / Roof -->
+  <path d="M190 200 L256 160 L322 200 Z" fill="url(#gold-grad)"/>
+  <rect x="186" y="204" width="140" height="8" rx="2" fill="#ffffff"/>
+  
+  <!-- 3 Pillars -->
+  <rect x="202" y="218" width="16" height="64" rx="3" fill="#ffffff"/>
+  <rect x="248" y="218" width="16" height="64" rx="3" fill="#ffffff"/>
+  <rect x="294" y="218" width="16" height="64" rx="3" fill="#ffffff"/>
+  
+  <!-- Base -->
+  <rect x="184" y="286" width="144" height="10" rx="3" fill="#ffffff"/>
+  <rect x="172" y="298" width="168" height="12" rx="4" fill="url(#gold-grad)"/>
+
+  <!-- Taka Symbol / Trust Mark Center -->
+  <circle cx="256" cy="344" r="22" fill="#064e3b" stroke="#34d399" stroke-width="3"/>
+  <text x="256" y="352" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" fill="#34d399" text-anchor="middle">৳</text>
+</svg>

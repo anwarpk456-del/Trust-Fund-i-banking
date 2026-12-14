@@ -1,0 +1,6 @@
+{
+  "name": "TRUST FUND i-BANKING",
+  "description": "Secure, transparent, and simple micro-finance, savings, and loan management banking application.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

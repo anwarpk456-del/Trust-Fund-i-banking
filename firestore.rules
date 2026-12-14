@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Catch-all Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+
+    // Admins Collection
+    match /admins/{userId} {
+      allow read: if true;
+      allow write: if isValidId(userId);
+    }
+
+    // Users Collection (synced by Express backend & client)
+    match /users/{userId} {
+      allow read: if true;
+      allow write: if isValidId(userId);
+    }
+
+    // Customer Profiles Collection
+    match /customerProfiles/{userId} {
+      allow read: if true;
+      allow write: if isValidId(userId);
+    }
+
+    // Loan Applications Collection
+    match /loanApplications/{appId} {
+      allow read: if true;
+      allow write: if isValidId(appId);
+    }
+
+    // Disbursement Requests Collection
+    match /disbursementRequests/{requestId} {
+      allow read: if true;
+      allow write: if isValidId(requestId);
+    }
+
+    // Accounts & Virtual Cards Collection
+    match /accounts/{accountId} {
+      allow read: if true;
+      allow write: if isValidId(accountId);
+    }
+
+    // Savings Collection
+    match /savings/{savingId} {
+      allow read: if true;
+      allow write: if isValidId(savingId);
+    }
+
+    // Loan Documents Collection (Base64 KYC & Fee Receipts)
+    match /loanDocuments/{documentId} {
+      allow read: if true;
+      allow write: if isValidId(documentId);
+    }
+
+    // System Settings & Customization
+    match /systemSettings/{settingId} {
+      allow read: if true;
+      allow write: if isValidId(settingId);
+    }
+  }
+}
