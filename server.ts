@@ -79,10 +79,43 @@ async function startServer() {
   const distPath = path.resolve(__dirname, 'dist');
   const hasDist = fs.existsSync(path.resolve(distPath, 'index.html'));
 
+  const applyRouteMetaTags = (html: string, reqPath: string) => {
+    const lower = reqPath.toLowerCase();
+    if (
+      lower === '/trust-fund-customer-care' ||
+      lower === '/trust-fund-ibanking-customer-care' ||
+      lower === '/trust-fund-care' ||
+      lower === '/customer-care' ||
+      lower === '/call'
+    ) {
+      const careTitle = 'Trust Fund i-Banking Customer Care — সরাসরি কল করুন';
+      const careDesc =
+        'ট্রাস্ট ফান্ড আই-ব্যাংকিং কাস্টমার কেয়ারে সরাসরি ফ্রি কল করুন — লোন আবেদন, ৪.৫% সুদ, সেভিংস ও কার্ড সহায়তা।';
+      return html
+        .replace(/<title>.*?<\/title>/i, `<title>${careTitle}</title>`)
+        .replace(
+          /<meta name="description" content="[^"]*"\s*\/?>/i,
+          `<meta name="description" content="${careDesc}" />`
+        )
+        .replace(
+          /<meta property="og:title" content="[^"]*"\s*\/?>/i,
+          `<meta property="og:title" content="Trust Fund i-Banking Customer Care" />`
+        )
+        .replace(
+          /<meta property="og:description" content="[^"]*"\s*\/?>/i,
+          `<meta property="og:description" content="${careDesc}" />`
+        );
+    }
+    return html;
+  };
+
   if (isProduction || (process.env.npm_lifecycle_event === 'start' && hasDist)) {
     app.use(express.static(distPath));
     app.get('*', (req: Request, res: Response) => {
-      res.sendFile(path.resolve(distPath, 'index.html'));
+      const distIndex = path.resolve(distPath, 'index.html');
+      let html = fs.readFileSync(distIndex, 'utf-8');
+      html = applyRouteMetaTags(html, req.path);
+      res.status(200).set({ 'Content-Type': 'text/html' }).send(html);
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
@@ -93,9 +126,31 @@ async function startServer() {
       },
       appType: 'spa'
     });
+
+    app.get(
+      [
+        '/trust-fund-customer-care',
+        '/trust-fund-ibanking-customer-care',
+        '/trust-fund-care',
+        '/customer-care',
+        '/call',
+      ],
+      async (req: Request, res: Response, next) => {
+        try {
+          const indexPath = path.resolve(__dirname, 'index.html');
+          let html = fs.readFileSync(indexPath, 'utf-8');
+          html = applyRouteMetaTags(html, req.path);
+          html = await vite.transformIndexHtml(req.originalUrl, html);
+          res.status(200).set({ 'Content-Type': 'text/html' }).send(html);
+        } catch (e) {
+          next(e);
+        }
+      }
+    );
+
     app.use(vite.middlewares);
 
-    // Fallback for direct browser URL navigation (e.g. /admin, /login) in development mode
+    // Fallback for direct browser URL navigation (e.g. /admin, /login, /trust-fund-customer-care) in development mode
     app.use('*', async (req: Request, res: Response, next) => {
       if (req.method !== 'GET' || req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
         return next();
@@ -103,6 +158,7 @@ async function startServer() {
       try {
         const indexPath = path.resolve(__dirname, 'index.html');
         let html = fs.readFileSync(indexPath, 'utf-8');
+        html = applyRouteMetaTags(html, req.path);
         html = await vite.transformIndexHtml(req.originalUrl, html);
         res.status(200).set({ 'Content-Type': 'text/html' }).send(html);
       } catch (e) {

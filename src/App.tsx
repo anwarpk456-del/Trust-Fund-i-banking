@@ -153,8 +153,12 @@ function MainAppContent() {
       const hash = window.location.hash.toLowerCase();
       const search = window.location.search.toLowerCase();
       if (
+        pathname === '/trust-fund-customer-care' ||
+        pathname === '/trust-fund-ibanking-customer-care' ||
+        pathname === '/trust-fund-care' ||
         pathname === '/call' ||
         pathname === '/customer-care' ||
+        hash === '#trust-fund-customer-care' ||
         hash === '#call' ||
         hash === '#customer-care' ||
         search.includes('call=voice') ||
@@ -162,7 +166,8 @@ function MainAppContent() {
         search.includes('screen=customer-care') ||
         search.includes('voice=1')
       ) {
-        setVoiceAutoStart(false);
+        document.title = 'Trust Fund i-Banking Customer Care';
+        setVoiceAutoStart(true);
         setVoiceModalOpen(true);
       }
     };

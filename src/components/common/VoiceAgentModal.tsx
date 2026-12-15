@@ -115,17 +115,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(true);
   const [mode, setMode] = useState<'voice' | 'text' | 'callback'>('voice');
-  const [transcripts, setTranscripts] = useState<TranscriptEntry[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      const raw = window.localStorage.getItem(VOICE_TRANSCRIPTS_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.slice(-40) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [transcripts, setTranscripts] = useState<TranscriptEntry[]>([]);
 
   // Text Chat Fallback state
   const [textQuestion, setTextQuestion] = useState('');
@@ -139,6 +129,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   const [cbSuccess, setCbSuccess] = useState<string | null>(null);
 
   const [copiedLink, setCopiedLink] = useState(false);
+  const [needsTapToStartCall, setNeedsTapToStartCall] = useState(false);
 
   // Refs to prevent stale closures inside Web Audio & WebSocket callbacks
   const wsRef = useRef<WebSocket | null>(null);
@@ -150,6 +141,12 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const isMutedRef = useRef<boolean>(false);
   const callActiveRef = useRef<boolean>(false);
+  const callAnsweredRef = useRef<boolean>(false);
+  const serverReadyRef = useRef<boolean>(false);
+  const readyPayloadRef = useRef<any>(null);
+  const pendingRingEventsRef = useRef<Array<any>>([]);
+  const ringStartedAtRef = useRef<number>(0);
+  const ringTimerRef = useRef<number | null>(null);
   const speakingTimerRef = useRef<number | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const autoStartedRef = useRef<boolean>(false);
@@ -169,9 +166,13 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
     if ((profile?.phone || user?.phone) && !cbPhone) setCbPhone(profile?.phone || user?.phone || '');
   }, [profile, user]);
 
-  // Load public voice configuration + hydrate lifetime memory history
+  // Load public voice configuration on open (always start a fresh customer session)
   useEffect(() => {
     if (!isOpen) return;
+    try {
+      window.localStorage.removeItem(VOICE_TRANSCRIPTS_KEY);
+    } catch {}
+
     fetch('/api/voice/config')
       .then((r) => r.json())
       .then((data) => {
@@ -184,32 +185,10 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
         }
       })
       .catch(() => {});
+  }, [isOpen]);
 
-    const params = new URLSearchParams();
-    params.set('clientId', getOrCreateVoiceClientId());
-    if (user?.id) params.set('userId', user.id);
-    if (profile?.phone || user?.phone) params.set('phone', profile?.phone || user?.phone || '');
-
-    fetch(`/api/voice/history?${params.toString()}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data && Array.isArray(data.transcripts) && data.transcripts.length > 0) {
-          setTranscripts((prev) => {
-            if (prev.length >= data.transcripts.length) return prev;
-            return data.transcripts.slice(-40);
-          });
-        }
-      })
-      .catch(() => {});
-  }, [isOpen, user?.id, profile?.phone, user?.phone]);
-
-  // Persist transcripts in localStorage & scroll transcript cleanly
+  // Scroll transcript cleanly
   useEffect(() => {
-    try {
-      if (typeof window !== 'undefined' && transcripts.length > 0) {
-        window.localStorage.setItem(VOICE_TRANSCRIPTS_KEY, JSON.stringify(transcripts.slice(-40)));
-      }
-    } catch {}
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [transcripts]);
 
@@ -259,9 +238,9 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
         osc2.frequency.setValueAtTime(480, ctx.currentTime);
 
         gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.032, ctx.currentTime + 0.08);
-        gain.gain.setValueAtTime(0.032, ctx.currentTime + 1.05);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.25);
+        gain.gain.exponentialRampToValueAtTime(0.036, ctx.currentTime + 0.06);
+        gain.gain.setValueAtTime(0.036, ctx.currentTime + 0.85);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.0);
 
         osc1.connect(gain);
         osc2.connect(gain);
@@ -269,8 +248,8 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
 
         osc1.start();
         osc2.start();
-        osc1.stop(ctx.currentTime + 1.28);
-        osc2.stop(ctx.currentTime + 1.28);
+        osc1.stop(ctx.currentTime + 1.05);
+        osc2.stop(ctx.currentTime + 1.05);
         ringOscRef.current = {
           stop: () => {
             try {
@@ -284,11 +263,19 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
     };
 
     playPulse();
-    ringIntervalRef.current = window.setInterval(playPulse, 2600);
+    ringIntervalRef.current = window.setInterval(playPulse, 1450);
   }, [stopRingback]);
 
   const cleanupCall = useCallback(() => {
     callActiveRef.current = false;
+    callAnsweredRef.current = false;
+    serverReadyRef.current = false;
+    readyPayloadRef.current = null;
+    pendingRingEventsRef.current = [];
+    if (ringTimerRef.current) {
+      window.clearTimeout(ringTimerRef.current);
+      ringTimerRef.current = null;
+    }
     stopRingback();
     if (speakingTimerRef.current) {
       window.clearTimeout(speakingTimerRef.current);
@@ -335,6 +322,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
       cleanupCall();
       setCallState('idle');
       setDurationSec(0);
+      setTranscripts([]);
       autoStartedRef.current = false;
     }
   }, [isOpen, cleanupCall]);
@@ -396,9 +384,11 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
     }, Math.max(350, Math.round(audioBuffer.duration * 1000) + 120));
   }, []);
 
-  const startVoiceCall = useCallback(async () => {
+  const startVoiceCall = useCallback(async (isAutoOnLoad = false) => {
     cleanupCall();
     setErrorMsg(null);
+    setNeedsTapToStartCall(false);
+    setTranscripts([]);
     setDurationSec(0);
     setMode('voice');
     setCallState('connecting');
@@ -426,10 +416,19 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       const inputCtx = new AudioCtx({ sampleRate: 16000 });
       const outputCtx = new AudioCtx({ sampleRate: 24000 });
-      await inputCtx.resume();
-      await outputCtx.resume();
+      await inputCtx.resume().catch(() => {});
+      await outputCtx.resume().catch(() => {});
       inputCtxRef.current = inputCtx;
       outputCtxRef.current = outputCtx;
+
+      // Ensure suspended audio unlocks immediately if user touches screen during dialing
+      const unlockAudio = () => {
+        inputCtx.resume().catch(() => {});
+        outputCtx.resume().catch(() => {});
+      };
+      window.addEventListener('pointerdown', unlockAudio, { once: true });
+
+      ringStartedAtRef.current = Date.now();
       startRingback(outputCtx);
 
       const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -442,6 +441,47 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
+      const handleServerMessage = (msg: any) => {
+        if (msg.type === 'audio' && msg.data) {
+          stopRingback();
+          playPcm24kChunk(msg.data);
+        } else if (msg.type === 'interrupted') {
+          stopPlaybackQueue();
+          if (callActiveRef.current) setCallState('listening');
+        } else if (msg.type === 'transcript' && msg.text) {
+          appendTranscript(msg.speaker === 'user' ? 'user' : 'agent', msg.text);
+        }
+      };
+
+      const completeAnswerIfReady = () => {
+        if (!callActiveRef.current || callAnsweredRef.current || !serverReadyRef.current) return;
+        const RING_DURATION_MS = 2600;
+        const elapsed = Date.now() - ringStartedAtRef.current;
+        if (elapsed < RING_DURATION_MS) {
+          if (ringTimerRef.current) window.clearTimeout(ringTimerRef.current);
+          ringTimerRef.current = window.setTimeout(completeAnswerIfReady, RING_DURATION_MS - elapsed);
+          return;
+        }
+
+        callAnsweredRef.current = true;
+        stopRingback();
+        setCallState('listening');
+
+        const readyMsg = readyPayloadRef.current;
+        if (readyMsg?.agentName) {
+          const normalized =
+            readyMsg.agentName === 'ট্রাস্ট ফান্ড ভয়েস ডেস্ক (সারা)'
+              ? 'ট্রাস্ট ফান্ড কাস্টমার কেয়ার (সারা)'
+              : readyMsg.agentName;
+          setConfig((prev) => ({ ...prev, agentName: normalized }));
+        }
+
+        const queued = pendingRingEventsRef.current.splice(0);
+        for (const item of queued) {
+          handleServerMessage(item);
+        }
+      };
+
       ws.onopen = () => {
         callActiveRef.current = true;
       };
@@ -450,23 +490,9 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === 'ready') {
-            stopRingback();
-            setCallState('listening');
-            if (msg.agentName) {
-              const normalized =
-                msg.agentName === 'ট্রাস্ট ফান্ড ভয়েস ডেস্ক (সারা)'
-                  ? 'ট্রাস্ট ফান্ড কাস্টমার কেয়ার (সারা)'
-                  : msg.agentName;
-              setConfig((prev) => ({ ...prev, agentName: normalized }));
-            }
-          } else if (msg.type === 'audio' && msg.data) {
-            stopRingback();
-            playPcm24kChunk(msg.data);
-          } else if (msg.type === 'interrupted') {
-            stopPlaybackQueue();
-            if (callActiveRef.current) setCallState('listening');
-          } else if (msg.type === 'transcript' && msg.text) {
-            appendTranscript(msg.speaker === 'user' ? 'user' : 'agent', msg.text);
+            serverReadyRef.current = true;
+            readyPayloadRef.current = msg;
+            completeAnswerIfReady();
           } else if (msg.type === 'error') {
             stopRingback();
             setErrorMsg(msg.error || 'কল কানেকশনে সমস্যা হয়েছে।');
@@ -476,6 +502,10 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
             stopRingback();
             cleanupCall();
             setCallState('idle');
+          } else if (!callAnsweredRef.current) {
+            pendingRingEventsRef.current.push(msg);
+          } else {
+            handleServerMessage(msg);
           }
         } catch {}
       };
@@ -493,13 +523,13 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
         }
       };
 
-      // Start mic PCM streaming at 16kHz
+      // Start mic PCM streaming at 16kHz (send only once 2.6s ringback finishes and agent answers)
       const source = inputCtx.createMediaStreamSource(stream);
       const processor = inputCtx.createScriptProcessor(4096, 1, 1);
       processorRef.current = processor;
 
       processor.onaudioprocess = (e) => {
-        if (!callActiveRef.current || isMutedRef.current) return;
+        if (!callActiveRef.current || !callAnsweredRef.current || isMutedRef.current) return;
         const activeWs = wsRef.current;
         if (!activeWs || activeWs.readyState !== WebSocket.OPEN) return;
 
@@ -519,8 +549,13 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
       processor.connect(inputCtx.destination);
     } catch (err: any) {
       cleanupCall();
-      setCallState('error');
       const msg = String(err?.name || err?.message || '').toLowerCase();
+      if (isAutoOnLoad && (msg.includes('notallowed') || msg.includes('permission') || msg.includes('gesture'))) {
+        setCallState('idle');
+        setNeedsTapToStartCall(true);
+        return;
+      }
+      setCallState('error');
       if (msg.includes('notallowed') || msg.includes('permission')) {
         setErrorMsg(
           isBn
@@ -540,7 +575,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   useEffect(() => {
     if (isOpen && autoStart && !autoStartedRef.current && callState === 'idle') {
       autoStartedRef.current = true;
-      startVoiceCall();
+      startVoiceCall(true);
     }
   }, [isOpen, autoStart, callState, startVoiceCall]);
 
@@ -616,7 +651,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   };
 
   const handleCopyCallLink = () => {
-    const shareUrl = `${window.location.origin}/customer-care`;
+    const shareUrl = `${window.location.origin}/trust-fund-customer-care`;
     navigator.clipboard?.writeText(shareUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
@@ -634,21 +669,21 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
 
   const statusText =
     callState === 'connecting'
-      ? isBn ? 'রিং হচ্ছে — কানেক্ট হচ্ছে...' : 'Ringing...'
+      ? isBn ? 'রিং হচ্ছে — কাস্টমার কেয়ারে কল যাচ্ছে...' : 'Ringing...'
       : callState === 'speaking'
       ? isBn ? 'কাস্টমার কেয়ার কথা বলছেন' : 'Speaking'
       : callState === 'listening'
-      ? isBn ? 'কল চালু আছে — কথা বলুন' : 'Connected — Speak now'
+      ? isBn ? 'কল রিসিভ হয়েছে — কথা বলুন' : 'Connected — Speak now'
       : callState === 'error'
       ? isBn ? 'সংযোগ বিচ্ছিন্ন' : 'Disconnected'
-      : isBn ? 'কলের জন্য প্রস্তুত' : 'Ready to Call';
+      : isBn ? 'Trust Fund i-Banking Customer Care' : 'Ready to Call';
 
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Trust Fund Customer Care"
+      aria-label="Trust Fund i-Banking Customer Care"
     >
       <div className="w-full sm:max-w-xl bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Drag handle on mobile */}
@@ -659,8 +694,8 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
         {/* Top Voice Console Header */}
         <div className="bg-slate-950 text-white px-5 py-4 flex items-center justify-between gap-3 border-b border-slate-800">
           <div className="min-w-0">
-            <p className="text-xs text-emerald-400 font-medium tracking-wide truncate">
-              {statusText} {isCallActive && `· ${formatTimer(durationSec)}`}
+            <p className="text-[11px] text-emerald-400 font-semibold tracking-wide truncate">
+              Trust Fund i-Banking Customer Care · {statusText} {isCallActive && `· ${formatTimer(durationSec)}`}
             </p>
             <h2 className="text-base sm:text-lg font-bold text-white truncate">
               {config.agentName}
@@ -760,7 +795,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
               <div className="flex flex-wrap gap-2">
                 {isAndroidDevice && (
                   <a
-                    href={`intent://${typeof window !== 'undefined' ? window.location.host : ''}/customer-care#Intent;scheme=https;package=com.android.chrome;end`}
+                    href={`intent://${typeof window !== 'undefined' ? window.location.host : ''}/trust-fund-customer-care#Intent;scheme=https;package=com.android.chrome;end`}
                     className="min-h-[38px] px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -779,6 +814,24 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
             </div>
           )}
 
+          {needsTapToStartCall && callState === 'idle' && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs flex items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">ট্রাস্ট ফান্ড আই-ব্যাংকিং কাস্টমার কেয়ার কল প্রস্তুত</p>
+                <p className="text-[11px] text-emerald-800 mt-0.5">
+                  মাইক্রোফোন চালু করে রিং ও সরাসরি কথা শুরু করতে নিচের সবুজ বাটনে ১ বার ট্যাপ করুন।
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => startVoiceCall(false)}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                কল দিন
+              </button>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
@@ -787,7 +840,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
                 <div className="flex flex-wrap gap-2">
                   {isAndroidDevice && (
                     <a
-                      href={`intent://${typeof window !== 'undefined' ? window.location.host : ''}/customer-care#Intent;scheme=https;package=com.android.chrome;end`}
+                      href={`intent://${typeof window !== 'undefined' ? window.location.host : ''}/trust-fund-customer-care#Intent;scheme=https;package=com.android.chrome;end`}
                       className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold text-[11px] inline-flex items-center gap-1"
                     >
                       <ExternalLink className="w-3 h-3" />
@@ -818,9 +871,11 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
               {/* Calm Responsive Audio Ring & Agent Presence */}
               <div className="py-5 flex flex-col items-center justify-center text-center space-y-4 bg-slate-50 rounded-2xl border border-slate-200/80 px-4">
                 <div className="relative flex items-center justify-center w-32 h-32">
-                  {/* Outer amplitude ring driven by real microphone / speaker audio */}
+                  {/* Outer amplitude ring driven by real microphone / speaker audio or ringing */}
                   <div
-                    className="absolute inset-0 rounded-full bg-emerald-500/15 transition-transform duration-150 ease-out"
+                    className={`absolute inset-0 rounded-full bg-emerald-500/15 transition-transform duration-150 ease-out ${
+                      callState === 'connecting' ? 'animate-ping' : ''
+                    }`}
                     style={{
                       transform: `scale(${1 + amplitude * 0.35})`,
                       opacity: isCallActive ? 0.35 + amplitude * 0.55 : 0.2,
@@ -836,12 +891,16 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
                     className={`relative z-10 w-20 h-20 rounded-full flex items-center justify-center shadow-lg transition-colors duration-200 ${
                       callState === 'speaking'
                         ? 'bg-emerald-700 text-white'
+                        : callState === 'connecting'
+                        ? 'bg-emerald-600 text-white animate-pulse'
                         : isCallActive
                         ? 'bg-slate-900 text-emerald-400'
                         : 'bg-emerald-800 text-white'
                     }`}
                   >
-                    {callState === 'speaking' ? (
+                    {callState === 'connecting' ? (
+                      <PhoneCall className="w-8 h-8" />
+                    ) : callState === 'speaking' ? (
                       <Volume2 className="w-8 h-8" />
                     ) : (
                       <Mic className="w-8 h-8" />
@@ -852,11 +911,11 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
                 <div className="max-w-sm space-y-1">
                   <p className="text-sm font-bold text-slate-900">
                     {callState === 'connecting'
-                      ? 'কাস্টমার কেয়ার ডেস্কে রিং হচ্ছে...'
+                      ? 'রিং হচ্ছে — ট্রাস্ট ফান্ড আই-ব্যাংকিং কাস্টমার কেয়ার কল রিসিভ করছে...'
                       : isCallActive
                       ? callState === 'speaking'
                         ? 'কাস্টমার কেয়ার প্রতিনিধি কথা বলছেন...'
-                        : 'সরাসরি বাংলায় আপনার প্রশ্নটি বলুন'
+                        : 'কল রিসিভ হয়েছে — সরাসরি বাংলায় কথা বলুন'
                       : 'সরাসরি কথা বলতে নিচের "কাস্টমার কেয়ারের সাথে কথা বলো" বাটনে চাপ দিন'}
                   </p>
                   <p className="text-xs text-slate-500 leading-relaxed">
@@ -1041,7 +1100,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
           ) : (
             <button
               type="button"
-              onClick={startVoiceCall}
+              onClick={() => startVoiceCall(false)}
               className="w-full min-h-[48px] px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer whitespace-nowrap"
             >
               <PhoneCall className="w-4 h-4" />

@@ -72,8 +72,8 @@ export const AdminVoicePanel: React.FC = () => {
   const wsProto = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = typeof window !== 'undefined' ? window.location.host : '';
 
-  const directCallLink = `${origin}/customer-care`;
-  const fbReadyCaption = `সহজ কিস্তি (৪.৫% সুদ) ও দ্রুত ঋণের তথ্য জানতে এখনই আমাদের কাস্টমার কেয়ারে সরাসরি ফ্রি কল করুন:\n📞 সরাসরি কল লিংক: ${directCallLink}`;
+  const directCallLink = `${origin}/trust-fund-customer-care`;
+  const fbReadyCaption = `Trust Fund i-Banking Customer Care — সহজ কিস্তি (৪.৫% সুদ) ও দ্রুত ঋণের তথ্য জানতে এখনই সরাসরি ফ্রি কল করুন:\n📞 সরাসরি কল লিংক: ${directCallLink}`;
   const telephonyWebhookUrl = `${origin}/api/voice/webhook`;
   const telephonyStreamUrl = `${wsProto}//${host}/ws/voice-telephony`;
 

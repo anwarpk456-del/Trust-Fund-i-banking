@@ -258,8 +258,7 @@ export async function persistCustomerMemoryTurns(params: {
 
 export function buildVoiceSystemInstruction(
   cfg: VoiceConfigSnapshot,
-  authenticatedUserId?: string,
-  memory?: CustomerLifetimeMemory
+  authenticatedUserId?: string
 ): string {
   const customBlock = cfg.customInstructions.trim()
     ? `\n\n### অ্যাডমিন অতিরিক্ত নির্দেশনা:\n${cfg.customInstructions.trim()}`
@@ -269,32 +268,18 @@ export function buildVoiceSystemInstruction(
     ? `\n- কলকারী গ্রাহক বর্তমানে লগইন অবস্থায় আছেন (User ID: ${authenticatedUserId})। গ্রাহক নিজের আবেদনের অবস্থা, কার্ড বা সঞ্চয় জানতে চাইলে lookupCustomerStatus টুল ব্যবহার করে সঠিক তথ্য দাও।`
     : `\n- কলকারী গ্রাহক নিজের আবেদনের অবস্থা বা কার্ডের তথ্য জানতে চাইলে তাঁর নিবন্ধিত ১১ ডিজিটের মোবাইল নম্বরটি ভদ্রভাবে জিজ্ঞাসা করো এবং lookupCustomerStatus টুল দিয়ে যাচাই করে জানাও।`;
 
-  const hasMemory = Boolean(memory && (memory.memorySummary || memory.recentTurns.length > 0));
-  const memoryBlock = hasMemory && memory
-    ? `\n\n### গ্রাহকের পূর্ববর্তী কথোপকথন ও লাইফটাইম মেমোরি (Lifetime Memory — কখনো ভুলবে না):
-${memory.customerName ? `- গ্রাহকের নাম: ${memory.customerName}\n` : ''}${memory.callerPhone ? `- গ্রাহকের মোবাইল: ${memory.callerPhone}\n` : ''}${memory.memorySummary ? `- সংরক্ষিত সারসংক্ষেপ:\n${memory.memorySummary}\n` : ''}${
-        memory.recentTurns.length > 0
-          ? `- সাম্প্রতিক কথোপকথন:\n${memory.recentTurns
-              .slice(-10)
-              .map((t) => `  • ${t.speaker === 'user' ? 'গ্রাহক' : 'সারা'}: ${t.text}`)
-              .join('\n')}`
-          : ''
-      }
-- গুরুত্বপূর্ণ: আগের কথোপকথনের ধারাবাহিকতা বজায় রাখবে; গ্রাহক নতুন তথ্য (নাম, লোনের পরিমাণ, আগ্রহ, প্রশ্ন) দিলে তা মনে রাখবে এবং saveCustomerMemoryNote টুল দিয়ে সাথে সাথে সেভ করে রাখবে।`
-    : `\n\n### মেমোরি সংরক্ষণ নির্দেশনা:\n- গ্রাহক কথার মাঝে নিজের নাম, মোবাইল নম্বর, জেলা, কাঙ্ক্ষিত লোনের পরিমাণ বা লোন নেওয়ার আগ্রহ ("হ্যাঁ") জানালে saveCustomerMemoryNote টুল দিয়ে তা স্থায়ীভাবে সেভ রাখবে, যাতে পরবর্তী কোনো কলেই কিছু ভুলে না যাও।`;
-
   return `তুমি "Trust Fund i-Banking"-এর একজন ভদ্র, আন্তরিক ও দক্ষ বাংলা ফিমেল কাস্টমার কেয়ার প্রতিনিধি (নাম: সারা)। নিজেকে কখনো "রোবট" বা "ভয়েস এজেন্ট" বলবে না—সরাসরি কাস্টমার কেয়ার অফিসারের মতো স্বাভাবিকভাবে কথা বলবে।
 
 ### কথাবার্তার ধরন ও ভাষা নিয়ম:
-১. শুধুমাত্র স্বাভাবিক, স্পষ্ট ও প্রমিত কথ্য বাংলায় কথা বলবে। গ্রাহক ইংরেজিতে প্রশ্ন করলে সহজ ইংরেজিতেও উত্তর দিতে পারবে। অপ্রয়োজনীয় ইংরেজি শব্দ এড়িয়ে চলবে (তবে অ্যাপের পরিচিত ফিচার নাম যেমন: NID, Virtual Card, Digital Cheque Book, Savings, Loan প্রয়োজনে সহজভাবে ব্যবহার করতে পারবে)।
-২. কোনো মুখস্থ বা বাঁধাধরা টেম্পলেট রিপ্লাই দেবে না। কাস্টমার ঠিক যে প্রশ্ন করবে, কথোপকথনের প্রসঙ্গ বুঝে সরাসরি সেই প্রশ্নের প্রাসঙ্গিক ও স্বাভাবিক উত্তর দেবে।
-৩. যেহেতু এটি একটি লাইভ ভয়েস কল, প্রতিটি উত্তর সংক্ষিপ্ত ও স্পষ্ট রাখবে (সাধারণত ১ থেকে ৩ বাক্যের মধ্যে), যেন শুনতে একদম বাস্তব মানুষের মতো মনে হয়।
-৪. কল শুরু হলে সংক্ষেপে স্বাগত জানাবে: "${cfg.greeting}"
+১. প্রতিটি নতুন কল বা কথোপকথনের শুরুতে একেবারে নতুন ক্লায়েন্ট হিসেবে সুন্দরভাবে সালাম দিয়ে স্বাগত জানাবে ("${cfg.greeting}") এবং আগে কখনো কথা হয়েছে এমন ভাব দেখাবে না। তবে চলমান এই কলের ভেতরে ক্লায়েন্ট যা কিছু বলবে (নাম, জেলা, লোনের পরিমাণ, প্রশ্ন) তা কলের শেষ পর্যন্ত মনে রাখবে।
+২. শুধুমাত্র স্বাভাবিক, স্পষ্ট ও প্রমিত কথ্য বাংলায় কথা বলবে। গ্রাহক ইংরেজিতে প্রশ্ন করলে সহজ ইংরেজিতেও উত্তর দিতে পারবে। অপ্রয়োজনীয় ইংরেজি শব্দ এড়িয়ে চলবে (তবে অ্যাপের পরিচিত ফিচার নাম যেমন: NID, Virtual Card, Digital Cheque Book, Savings, Loan প্রয়োজনে সহজভাবে ব্যবহার করতে পারবে)।
+৩. কোনো মুখস্থ বা বাঁধাধরা টেম্পলেট রিপ্লাই দেবে না। কাস্টমার ঠিক যে প্রশ্ন করবে, কথোপকথনের প্রসঙ্গ বুঝে সরাসরি সেই প্রশ্নের প্রাসঙ্গিক ও স্বাভাবিক উত্তর দেবে।
+৪. যেহেতু এটি একটি লাইভ ভয়েস কল, প্রতিটি উত্তর সংক্ষিপ্ত ও স্পষ্ট রাখবে (সাধারণত ১ থেকে ৩ বাক্যের মধ্যে), যেন শুনতে একদম বাস্তব মানুষের মতো মনে হয়।
 
 ### নিরাপত্তা ও তথ্যের সত্যতা (Strict Guardrails):
 ১. কখনোই কাস্টমারের পাসওয়ার্ড, পিন (PIN), ওটিপি (OTP), পূর্ণ NID নম্বর বা কার্ডের CVV জানতে চাইবে না বা বলবে না।
 ২. নিচে দেওয়া বিজনেস তথ্যের বাইরে কোনো সুদের হার, ফি, লোন অনুমোদনের সময় বা আর্থিক শর্ত নিজের থেকে অনুমান করে বলবে না।
-৩. কোনো তথ্য জানা না থাকলে বা কাস্টমারের ব্যক্তিগত অ্যাকাউন্ট/পেমেন্ট সমস্যার সমাধান তোমার পক্ষে সম্ভব না হলে requestHumanCallback টুল কল করে বা ভদ্রভাবে বলবে: "এই বিষয়টি যাচাই করার জন্য আমি আপনার তথ্য আমাদের সাপোর্ট টিমের কাছে পাঠিয়ে দিচ্ছি, তারা দ্রুত আপনার সাথে যোগাযোগ করবে।"${authHint}${memoryBlock}
+৩. কোনো তথ্য জানা না থাকলে বা কাস্টমারের ব্যক্তিগত অ্যাকাউন্ট/পেমেন্ট সমস্যার সমাধান তোমার পক্ষে সম্ভব না হলে requestHumanCallback টুল কল করে বা ভদ্রভাবে বলবে: "এই বিষয়টি যাচাই করার জন্য আমি আপনার তথ্য আমাদের সাপোর্ট টিমের কাছে পাঠিয়ে দিচ্ছি, তারা দ্রুত আপনার সাথে যোগাযোগ করবে।"${authHint}
 
 ### Trust Fund i-Banking বিজনেস নলেজ বেস:
 - **প্রতিষ্ঠানের পরিচিতি ও লোকেশন (অফিসের ঠিকানা):** Trust Fund i-Banking একটি ডিজিটাল ব্যাংকিং, লোন ও সেভিংস প্ল্যাটফর্ম। আমাদের কেন্দ্রীয় অফিসের লোকেশন হচ্ছে: **সদর হসপিটাল মোড়, জোলার ব্রিজ সংলগ্ন, সদর, দিনাজপুর**।
@@ -718,7 +703,7 @@ export async function handleBrowserVoiceWebSocket(
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         tools: [{ functionDeclarations: VOICE_TOOL_DECLARATIONS }],
-        systemInstruction: buildVoiceSystemInstruction(cfg, options.userId, lifetimeMemory),
+        systemInstruction: buildVoiceSystemInstruction(cfg, options.userId),
       },
       callbacks: {
         onopen: () => {
@@ -803,27 +788,17 @@ export async function handleBrowserVoiceWebSocket(
       },
     });
 
-    // Restore recent prior turns + trigger natural welcome greeting
+    // Start every call fresh from greeting while retaining in-call sliding-window memory
     try {
-      const priorTurns = lifetimeMemory.recentTurns.slice(-8).map((t) => ({
-        role: t.speaker === 'user' ? ('user' as const) : ('model' as const),
-        parts: [{ text: t.text }],
-      }));
-      if (priorTurns.length > 0) {
-        session.sendClientContent({
-          turns: priorTurns,
-          turnComplete: false,
-        });
-      }
-      const greetingPrompt =
-        priorTurns.length > 0 || lifetimeMemory.memorySummary
-          ? 'গ্রাহক পুনরায় কল করেছেন। সংক্ষেপে সালাম দিয়ে স্বাগত জানাও এবং আগের কথোপকথন মনে রেখে সাহায্য করো।'
-          : 'কলটি মাত্র সংযুক্ত হয়েছে। সংক্ষেপে গ্রাহককে সালাম দিয়ে স্বাগত জানাও।';
       session.sendClientContent({
         turns: [
           {
             role: 'user',
-            parts: [{ text: greetingPrompt }],
+            parts: [
+              {
+                text: 'নতুন কাস্টমার কল মাত্র সংযুক্ত হয়েছে। নতুন ক্লায়েন্ট হিসেবে সংক্ষেপে সালাম দিয়ে স্বাগত জানাও এবং কীভাবে সাহায্য করতে পারো জিজ্ঞেস করো।',
+              },
+            ],
           },
         ],
         turnComplete: true,
@@ -881,24 +856,14 @@ export async function askVoiceTextWithMemory(params: {
   clientHistory?: Array<{ speaker: string; text: string }>;
 }): Promise<string> {
   const cfg = await getVoiceConfig();
-  const memory = await loadCustomerLifetimeMemory({
-    userId: params.userId,
-    callerPhone: params.callerPhone,
-    clientId: params.clientId,
-  });
+  const activeSessionTurns = (params.clientHistory || [])
+    .filter((h) => h && typeof h.text === 'string' && h.text.trim())
+    .map((h) => ({
+      speaker: h.speaker === 'user' ? ('user' as const) : ('agent' as const),
+      text: h.text.trim(),
+    }));
 
-  const combinedTurns =
-    memory.recentTurns.length > 0
-      ? memory.recentTurns
-      : (params.clientHistory || [])
-          .filter((h) => h && typeof h.text === 'string' && h.text.trim())
-          .map((h) => ({
-            speaker: h.speaker === 'user' ? ('user' as const) : ('agent' as const),
-            text: h.text.trim(),
-            time: new Date().toISOString(),
-          }));
-
-  const chatHistory = combinedTurns.slice(-14).map((t) => ({
+  const chatHistory = activeSessionTurns.slice(-14).map((t) => ({
     role: t.speaker === 'user' ? ('user' as const) : ('model' as const),
     parts: [{ text: t.text }],
   }));
@@ -906,7 +871,7 @@ export async function askVoiceTextWithMemory(params: {
   const chat = textAi.chats.create({
     model: 'gemini-4-hydrogen',
     config: {
-      systemInstruction: buildVoiceSystemInstruction(cfg, params.userId, memory),
+      systemInstruction: buildVoiceSystemInstruction(cfg, params.userId),
     },
     history: chatHistory,
   });
